@@ -7,6 +7,7 @@ use App\Http\Requests\StorePostRequest;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
 use App\Models\User;
+use Auth;
 use Illuminate\Http\Request;
 
 class PostController extends Controller
@@ -44,15 +45,18 @@ class PostController extends Controller
         //     ]
         // ], 200);
 
-        $posts = Post::with('user')->get();
+        //$posts = Post::with('user')->get();
         // return response()->json($posts, 200);
+
+        $user = request()->user();
+        $posts = $user->posts()->get();
         return PostResource::collection($posts);
     }
 
     /**
      * Store a newly created resource in storage.
      */
-    public function store(/*Request $request*/StorePostRequest $request)
+    public function store(/*Request $request*/ StorePostRequest $request)
     {
         //
 
@@ -70,16 +74,16 @@ class PostController extends Controller
             "body" => ["required", "string", "min:2"]
         ]); */
         $data = $request->validated();
-        $data["user_id"] = 2;
+        $data["user_id"] = $request->user()->id;
 
         $post = Post::create($data);
-        return response()->json(new PostResource($post), 201);;
+        return (new PostResource($post));
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(/*string $id*/Post $post)
+    public function show(/*string $id*/ Post $post)
     {
         //
 
@@ -92,7 +96,9 @@ class PostController extends Controller
         //         'body' => "His mother had always taught him not to ever think of himself as better than others. He'd tried to live by this motto. He never looked down on those who were less fortunate or who had less money than him. But the stupidity of the group of people he was talking to made him change his mind."
         //     ], 200);
 
-        return response()->json(new PostResource($post), 200);
+        abort_if(Auth::id() != $post->user_id, 403, 'Access Forbidden');
+
+        return new PostResource($post);
     }
 
     /**
@@ -101,6 +107,8 @@ class PostController extends Controller
     public function update(Request $request, /*string $id*/ Post $post)
     {
         //
+
+        abort_if(Auth::id() != $post->user_id, 403, 'Access Forbidden');
 
         $data = $request->validate([
             "title" => "required|string|min:2",
@@ -115,9 +123,10 @@ class PostController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(/*string $id*/Post $post)
+    public function destroy(/*string $id*/ Post $post)
     {
         //
+        abort_if(Auth::id() != $post->user_id, 403, 'Access Forbidden');
         $post->delete();
         return response()->noContent();
     }
